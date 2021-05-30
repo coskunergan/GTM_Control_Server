@@ -60,13 +60,13 @@ const char index_html[] PROGMEM = R"rawliteral(
 <body>
   <h2>GTM Control Server</h2>
   <p>Level <span id="timerValue1">%TIMERVALUE1%</span> </p>
-  <p><input type="range" onchange="updateSliderTimer1(this)" id="timerSlider1" min="0" max="10" value="%TIMERVALUE1%" step="0" class="slider2"></p>  
+  <p><input type="range" oninput="updateSliderTimer1(this)" id="timerSlider1" min="0" max="10" value="%TIMERVALUE1%" step="1" class="slider2"></p>  
   <p>Level <span id="timerValue2">%TIMERVALUE2%</span> </p>
-  <p><input type="range" onchange="updateSliderTimer2(this)" id="timerSlider2" min="0" max="10" value="%TIMERVALUE2%" step="0" class="slider2"></p>  
+  <p><input type="range" oninput="updateSliderTimer2(this)" id="timerSlider2" min="0" max="10" value="%TIMERVALUE2%" step="1" class="slider2"></p>  
   <p>Level <span id="timerValue3">%TIMERVALUE3%</span> </p>
-  <p><input type="range" onchange="updateSliderTimer3(this)" id="timerSlider3" min="0" max="10" value="%TIMERVALUE3%" step="0" class="slider2"></p>  
+  <p><input type="range" oninput="updateSliderTimer3(this)" id="timerSlider3" min="0" max="10" value="%TIMERVALUE3%" step="1" class="slider2"></p>  
   <p>Level <span id="timerValue4">%TIMERVALUE4%</span> </p>
-  <p><input type="range" onchange="updateSliderTimer4(this)" id="timerSlider4" min="0" max="10" value="%TIMERVALUE4%" step="0" class="slider2"></p>  
+  <p><input type="range" oninput="updateSliderTimer4(this)" id="timerSlider4" min="0" max="10" value="%TIMERVALUE4%" step="1" class="slider2"></p>  
   <p>Power On/Off</p>
   %BUTTONPLACEHOLDER%
 <script>
@@ -309,8 +309,11 @@ void setup()
     else {
       inputMessage = "No message sent";
     }
-    Serial.print("Z1:");
-    Serial.println(inputMessage);
+    if(LedState)
+    {
+      Serial.print("Z1:");
+      Serial.println(inputMessage);
+    }
     request->send(200, "text/plain", "OK");
   });
   server.on("/slider2", HTTP_GET, [] (AsyncWebServerRequest * request) {
@@ -323,8 +326,11 @@ void setup()
     else {
       inputMessage = "No message sent";
     }
-    Serial.print("Z2:");
-    Serial.println(inputMessage);
+    if(LedState)
+    {
+      Serial.print("Z2:");
+      Serial.println(inputMessage);
+    }
     request->send(200, "text/plain", "OK");
   });  
   server.on("/slider3", HTTP_GET, [] (AsyncWebServerRequest * request) {
@@ -337,8 +343,11 @@ void setup()
     else {
       inputMessage = "No message sent";
     }
-    Serial.print("Z3:");
-    Serial.println(inputMessage);
+    if(LedState)
+    {
+      Serial.print("Z3:");
+      Serial.println(inputMessage);
+    }
     request->send(200, "text/plain", "OK");
   });
       server.on("/slider4", HTTP_GET, [] (AsyncWebServerRequest * request) {
@@ -351,8 +360,11 @@ void setup()
     else {
       inputMessage = "No message sent";
     }
-    Serial.print("Z4:");
-    Serial.println(inputMessage);
+    if(LedState)
+    {
+      Serial.print("Z4:");
+      Serial.println(inputMessage);
+    }
     request->send(200, "text/plain", "OK");
   });
   server.begin();
@@ -371,6 +383,7 @@ void loop() {
       digitalWrite(LED_BUILTIN, HIGH);      
     }
     delay(500);
+    //LedState=!LedState;
   }
   else
   {
