@@ -1,10 +1,17 @@
-#include <ESP8266HTTPClient.h>
-#include <EEPROM.h>
-//--------- GTM webpage----------------
-#include <ESP8266WiFi.h>
+/*
+    GTM Hob Control
+
+    Created on: May 30, 2021
+
+    Author: Coskun ERGAN
+
+    V-1.0
+
+    // AP IP = 192.168.4.1
+*/
 #include <ESPAsyncWebServer.h>
 #include <ESPAsyncTCP.h>
-//-------------------------------------
+#include <EEPROM.h>
 
 //Variables
 int i = 0;
@@ -35,11 +42,17 @@ String timerSliderValue4 = "0";
 // Create AsyncWebServer object on port 80
 AsyncWebServer server(80);
 
+IPAddress local_IP(192,168,20,21);
+IPAddress gateway(192,168,1,1);
+IPAddress subnet(255,255,0,0);
+IPAddress primaryDNS(8,8,8,8);
+IPAddress secondaryDNS(8,8,4,4);
+
 const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE HTML><html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GTM Control Server</title>
+  <title>GTM Hob Control</title>
   <style>
     html {font-family: Arial; display: inline-block; text-align: center;}
     h2 {font-size: 1.4rem;}
@@ -58,14 +71,14 @@ const char index_html[] PROGMEM = R"rawliteral(
   </style>
 </head>
 <body>
-  <h2>GTM Control Server</h2>
-  <p>Level <span id="timerValue1">%TIMERVALUE1%</span> </p>
+  <h2>GTM Hob Control</h2>
+  <p>Zone 1 Level <span id="timerValue1">%TIMERVALUE1%</span> </p>
   <p><input type="range" oninput="updateSliderTimer1(this)" id="timerSlider1" min="0" max="10" value="%TIMERVALUE1%" step="1" class="slider2"></p>  
-  <p>Level <span id="timerValue2">%TIMERVALUE2%</span> </p>
+  <p>Zone 2 Level <span id="timerValue2">%TIMERVALUE2%</span> </p>
   <p><input type="range" oninput="updateSliderTimer2(this)" id="timerSlider2" min="0" max="10" value="%TIMERVALUE2%" step="1" class="slider2"></p>  
-  <p>Level <span id="timerValue3">%TIMERVALUE3%</span> </p>
+  <p>Zone 3 Level <span id="timerValue3">%TIMERVALUE3%</span> </p>
   <p><input type="range" oninput="updateSliderTimer3(this)" id="timerSlider3" min="0" max="10" value="%TIMERVALUE3%" step="1" class="slider2"></p>  
-  <p>Level <span id="timerValue4">%TIMERVALUE4%</span> </p>
+  <p>Zone 4 Level <span id="timerValue4">%TIMERVALUE4%</span> </p>
   <p><input type="range" oninput="updateSliderTimer4(this)" id="timerSlider4" min="0" max="10" value="%TIMERVALUE4%" step="1" class="slider2"></p>  
   <p>Power On/Off</p>
   %BUTTONPLACEHOLDER%
@@ -253,6 +266,10 @@ void setup()
   Serial.print("PASS: ");
   Serial.println(epass);
 
+  //if(!WiFi.config(local_IP,gateway,subnet,primaryDNS,secondaryDNS))
+  //{
+  //  Serial.println("STA Failed!!!");
+  //}
 
   WiFi.begin(esid.c_str(), epass.c_str());
   if (testWifi())
@@ -275,7 +292,9 @@ void setup()
     Serial.print(".");
     delay(100);
   }
-  //--------- GTM webpage----------------
+
+   Serial.println(WiFi.localIP());
+  
   // Route for root / web page
   server.on("/", HTTP_GET, [](AsyncWebServerRequest * request) {
     request->send_P(200, "text/html", index_html, processor);
@@ -380,7 +399,11 @@ void loop() {
     }
     else
     {
-      digitalWrite(LED_BUILTIN, HIGH);      
+      digitalWrite(LED_BUILTIN, HIGH);
+      timerSliderValue1 = "0";
+      timerSliderValue2 = "0";
+      timerSliderValue3 = "0";
+      timerSliderValue4 = "0";      
     }
     delay(500);
     //LedState=!LedState;

@@ -1,0 +1,5 @@
+Tercihlere bunu ekle;
+
+http://arduino.esp8266.com/stable/package_esp8266com_index.json
+
+Kütüphaneleri yönet içinde "ESP8266"(büyük harfle) yaz ve ara community i kur.
