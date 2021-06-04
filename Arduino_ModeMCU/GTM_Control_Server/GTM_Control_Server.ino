@@ -9,9 +9,13 @@
 
     // AP IP = 192.168.4.1
 */
+
+// loader.php POST 
+// http://www.coskunergan.com/loader.php?ip=10.15.16.666&no=1234
 #include <ESPAsyncWebServer.h>
 #include <ESPAsyncTCP.h>
 #include <EEPROM.h>
+#include "SyncClient.h"
 
 //Variables
 int i = 0;
@@ -28,6 +32,7 @@ void launchWeb(void);
 void setupAP(void);
 
 //--------- GTM webpage----------------
+String serverPath = "coskunergan.com/loader.php";
 
 const char *PARAM_INPUT_1 = "state";
 const char *PARAM_INPUT_2 = "value";
@@ -42,11 +47,20 @@ String timerSliderValue4 = "0";
 // Create AsyncWebServer object on port 80
 AsyncWebServer server(80);
 
-IPAddress local_IP(192,168,20,21);
-IPAddress gateway(192,168,1,1);
-IPAddress subnet(255,255,0,0);
-IPAddress primaryDNS(8,8,8,8);
-IPAddress secondaryDNS(8,8,4,4);
+//const char post_html_start[] PROGMEM = R"rawliteral(
+//<!DOCTYPE html>
+//<html>
+//   <head>
+//      <meta http-equiv = "refresh" content = "3; url = http://www.coskunergan.com/loader.php)rawliteral";
+//
+//String post_html_arg = "?ip=10.15.16.99&no=1234\"/>";
+//
+//const char post_html_end[] PROGMEM = R"rawliteral(
+//</head>
+//</html>
+//)rawliteral";
+
+//String post_html = "";
 
 const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE HTML><html>
@@ -230,7 +244,7 @@ String outputState(){
 }
 //-------------------------------------
 
-
+ 
 void setup()
 {
 
@@ -294,99 +308,175 @@ void setup()
   }
 
    Serial.println(WiFi.localIP());
-  
+
+
+    //delay(500);
+
+//    postRequest("loader.php?ip=11.22.33.44&no=1234","www.coskunergan.com")
   // Route for root / web page
-  server.on("/", HTTP_GET, [](AsyncWebServerRequest * request) {
-    request->send_P(200, "text/html", index_html, processor);
-  });
+//   server.on("/post",HTTP_POST, [](AsyncWebServerRequest * request) {
+//      IPAddress ip = WiFi.softAPIP();
+//      String ipStr = String(ip[0]) + '.' + String(ip[1]) + '.' + String(ip[2]) + '.' + String(ip[3]);
+//      content ="http:\\\\www.coskunergan.com\\loader.php?ip=";
+//      content += ipStr;      
+//      content += "&no=";
+//      content += "1234";           
+//     // Serial.println(content);
+//      request->send(200, "text/plain", content);
+//    });
+   delay(500);
 
-  // Send a GET request to <ESP_IP>/update?state=<inputMessage>
-  server.on("/update", HTTP_GET, [] (AsyncWebServerRequest * request) {
-    String inputMessage;
-    // GET input1 value on <ESP_IP>/update?state=<inputMessage>
-    if (request->hasParam(PARAM_INPUT_1)) {
-      inputMessage = request->getParam(PARAM_INPUT_1)->value();
-      //digitalWrite(output,inputMessage.toInt());
-      LedState=inputMessage.toInt();
+  SyncClient client;
+  if(!client.connect("www.coskunergan.com", 80)){
+    Serial.println("Connect Failed");
+    //return;
+  }
+  client.setTimeout(2);
+  if(client.printf("GET / HTTP/1.1\r\nHost: www.coskunergan.com\r\nConnection: close\r\n\r\n") > 0){
+    while(client.connected() && client.available() == 0){
+      delay(1);
     }
-    else {
-      inputMessage = "No message sent";
+    while(client.available()){
+      Serial.write(client.read());
     }
-    Serial.print("PW:");
-    Serial.println(inputMessage);
-    request->send(200, "text/plain", "OK");
-  });
+    if(client.connected()){
+      client.stop();
+    }
+  } else {
+    client.stop();
+    Serial.println("Send Failed");
+    while(client.connected()) delay(0);
+  }    
 
-  // Send a GET request to <ESP_IP>/slider?value=<inputMessage>
-  server.on("/slider1", HTTP_GET, [] (AsyncWebServerRequest * request) {
-    String inputMessage;
-    // GET input1 value on <ESP_IP>/slider?value=<inputMessage>
-    if (request->hasParam(PARAM_INPUT_2)) {
-      inputMessage = request->getParam(PARAM_INPUT_2)->value();
-      timerSliderValue1 = inputMessage;
-    }
-    else {
-      inputMessage = "No message sent";
-    }
-    if(LedState)
+//  SyncClient client;
+//  //if(!client.connect("coskunergan.com/loader.php?ip=11.22.33.44&no=1234", 80)){  
+//  if(!client.connect("www.coskunergan.com", 80)){        
+//    Serial.println("Connect Failed");    
+//  }
+//  else
+//  {
+//    String host ="www.coskunergan.com";
+//    String url = "loader.php";    
+//    url += "?ip=";
+//    url += "11.22.33.44";
+//    url += "&no=";
+//    url += "1234";
+//    client.print(String("POST ") + url + " HTTP/1.1\r\n" +
+//    "Host: " + host + "\r\n" +
+//    "Connection: close\r\n\r\n");
+//
+//
+//    client.print(String("POST ") + url + " HTTP/1.1\r\n" +
+//                 "Host: " + host + "\r\n" +
+//                 //"Connection: close\r\n" +
+//                 "Content-Type: application/json\r\n" +
+//                 "Content-Length: " + data.length() + "\r\n" +
+//                 "\r\n" + // This is the extra CR+LF pair to signify the start of a body
+//                 data + "\n");
+//
+//    
+//    delay(10);    
+//    Serial.println(url);      
+    //if(client.printf("POST /api/?data={\"Hello\":\"World\"}&sleep=3 HTTP/1.1\r\nHost: coskunergan.com/loader.php?ip=11.22.33.44&no=1234\r\n\r\n") == 0)    
     {
-      Serial.print("Z1:");
-      Serial.println(inputMessage);
+      //Serial.println("Connect 2 Failed");      
     }
-    request->send(200, "text/plain", "OK");
-  });
-  server.on("/slider2", HTTP_GET, [] (AsyncWebServerRequest * request) {
-    String inputMessage;
-    // GET input1 value on <ESP_IP>/slider?value=<inputMessage>
-    if (request->hasParam(PARAM_INPUT_2)) {
-      inputMessage = request->getParam(PARAM_INPUT_2)->value();
-      timerSliderValue2 = inputMessage;
-    }
-    else {
-      inputMessage = "No message sent";
-    }
-    if(LedState)
-    {
-      Serial.print("Z2:");
-      Serial.println(inputMessage);
-    }
-    request->send(200, "text/plain", "OK");
-  });  
-  server.on("/slider3", HTTP_GET, [] (AsyncWebServerRequest * request) {
-    String inputMessage;
-    // GET input1 value on <ESP_IP>/slider?value=<inputMessage>
-    if (request->hasParam(PARAM_INPUT_2)) {
-      inputMessage = request->getParam(PARAM_INPUT_2)->value();
-      timerSliderValue3 = inputMessage;
-    }
-    else {
-      inputMessage = "No message sent";
-    }
-    if(LedState)
-    {
-      Serial.print("Z3:");
-      Serial.println(inputMessage);
-    }
-    request->send(200, "text/plain", "OK");
-  });
-      server.on("/slider4", HTTP_GET, [] (AsyncWebServerRequest * request) {
-    String inputMessage;
-    // GET input1 value on <ESP_IP>/slider?value=<inputMessage>
-    if (request->hasParam(PARAM_INPUT_2)) {
-      inputMessage = request->getParam(PARAM_INPUT_2)->value();
-      timerSliderValue4 = inputMessage;
-    }
-    else {
-      inputMessage = "No message sent";
-    }
-    if(LedState)
-    {
-      Serial.print("Z4:");
-      Serial.println(inputMessage);
-    }
-    request->send(200, "text/plain", "OK");
-  });
-  server.begin();
+ // }
+
+//  delay(5000);
+//    
+//  // Route for root / web page
+//  server.on("/", HTTP_GET, [](AsyncWebServerRequest * request) {
+//    request->send_P(200, "text/html", index_html, processor);
+//  });
+//
+//  // Send a GET request to <ESP_IP>/update?state=<inputMessage>
+//  server.on("/update", HTTP_GET, [] (AsyncWebServerRequest * request) {
+//    String inputMessage;
+//    // GET input1 value on <ESP_IP>/update?state=<inputMessage>
+//    if (request->hasParam(PARAM_INPUT_1)) {
+//      inputMessage = request->getParam(PARAM_INPUT_1)->value();
+//      //digitalWrite(output,inputMessage.toInt());
+//      LedState=inputMessage.toInt();
+//    }
+//    else {
+//      inputMessage = "No message sent";
+//    }
+//    Serial.print("PW:");
+//    Serial.println(inputMessage);
+//    request->send(200, "text/plain", "OK");
+//  });
+//
+//  // Send a GET request to <ESP_IP>/slider?value=<inputMessage>
+//  server.on("/slider1", HTTP_GET, [] (AsyncWebServerRequest * request) {
+//    String inputMessage;
+//    // GET input1 value on <ESP_IP>/slider?value=<inputMessage>
+//    if (request->hasParam(PARAM_INPUT_2)) {
+//      inputMessage = request->getParam(PARAM_INPUT_2)->value();
+//      timerSliderValue1 = inputMessage;
+//    }
+//    else {
+//      inputMessage = "No message sent";
+//    }
+//    if(LedState)
+//    {
+//      Serial.print("Z1:");
+//      Serial.println(inputMessage);
+//    }
+//    request->send(200, "text/plain", "OK");
+//  });
+//  server.on("/slider2", HTTP_GET, [] (AsyncWebServerRequest * request) {
+//    String inputMessage;
+//    // GET input1 value on <ESP_IP>/slider?value=<inputMessage>
+//    if (request->hasParam(PARAM_INPUT_2)) {
+//      inputMessage = request->getParam(PARAM_INPUT_2)->value();
+//      timerSliderValue2 = inputMessage;
+//    }
+//    else {
+//      inputMessage = "No message sent";
+//    }
+//    if(LedState)
+//    {
+//      Serial.print("Z2:");
+//      Serial.println(inputMessage);
+//    }
+//    request->send(200, "text/plain", "OK");
+//  });  
+//  server.on("/slider3", HTTP_GET, [] (AsyncWebServerRequest * request) {
+//    String inputMessage;
+//    // GET input1 value on <ESP_IP>/slider?value=<inputMessage>
+//    if (request->hasParam(PARAM_INPUT_2)) {
+//      inputMessage = request->getParam(PARAM_INPUT_2)->value();
+//      timerSliderValue3 = inputMessage;
+//    }
+//    else {
+//      inputMessage = "No message sent";
+//    }
+//    if(LedState)
+//    {
+//      Serial.print("Z3:");
+//      Serial.println(inputMessage);
+//    }
+//    request->send(200, "text/plain", "OK");
+//  });
+//      server.on("/slider4", HTTP_GET, [] (AsyncWebServerRequest * request) {
+//    String inputMessage;
+//    // GET input1 value on <ESP_IP>/slider?value=<inputMessage>
+//    if (request->hasParam(PARAM_INPUT_2)) {
+//      inputMessage = request->getParam(PARAM_INPUT_2)->value();
+//      timerSliderValue4 = inputMessage;
+//    }
+//    else {
+//      inputMessage = "No message sent";
+//    }
+//    if(LedState)
+//    {
+//      Serial.print("Z4:");
+//      Serial.println(inputMessage);
+//    }
+//    request->send(200, "text/plain", "OK");
+//  });
+  //server.begin();
   //-------------------------------------
   
 }
