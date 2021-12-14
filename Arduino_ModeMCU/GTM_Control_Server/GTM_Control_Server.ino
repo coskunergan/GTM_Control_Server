@@ -266,6 +266,7 @@ void setup()
   }
   Serial.print("PASS: ");
   Serial.println(epass);
+  //epass="";
 
   //if(!WiFi.config(local_IP,gateway,subnet,primaryDNS,secondaryDNS))
   //{
