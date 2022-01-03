@@ -10,9 +10,14 @@
     // AP IP = 192.168.4.1
 */
 #include <ESPAsyncWebServer.h>
+#include <ESP8266HTTPClient.h>
 #include <ESPAsyncTCP.h>
 #include <EEPROM.h>
-#include <ESP8266mDNS.h>
+//#include <ESP8266mDNS.h>
+
+//#define DEVICE_TYPE "test"
+#define DEVICE_TYPE "i6s02b"
+//#define DEVICE_TYPE "i6s09b"
 
 //Variables
 int i = 0;
@@ -43,17 +48,20 @@ String timerSliderValue4 = "0";
 // Create AsyncWebServer object on port 80
 AsyncWebServer server(80);
 
-IPAddress local_IP(192,168,20,21);
-IPAddress gateway(192,168,1,1);
-IPAddress subnet(255,255,0,0);
-IPAddress primaryDNS(8,8,8,8);
-IPAddress secondaryDNS(8,8,4,4);
+IPAddress local_IP(192, 168, 20, 21);
+IPAddress gateway(192, 168, 1, 1);
+IPAddress subnet(255, 255, 0, 0);
+IPAddress primaryDNS(8, 8, 8, 8);
+IPAddress secondaryDNS(8, 8, 4, 4);
+
+String wifiMacString;
+String wifiLocalIPString;
 
 const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE HTML><html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GTM Hob Control</title>
+  <title>GTM Hob Control V1.0</title>
   <style>
     html {font-family: Arial; display: inline-block; text-align: center;}
     h2 {font-size: 1.4rem;}
@@ -297,13 +305,13 @@ void setup()
 
    Serial.println(WiFi.localIP());
 
-  if (!MDNS.begin("gtm")) {             // Start the mDNS responder for esp8266.local
-    Serial.println("Error setting up MDNS responder!");
-  }
-  Serial.println("mDNS responder started"); 
+  // if (!MDNS.begin("gtm")) {             // Start the mDNS responder for esp8266.local
+  //   Serial.println("Error setting up MDNS responder!");
+  // }
+  // Serial.println("mDNS responder started"); 
   
   // Add service to MDNS-SD
-  MDNS.addService("http", "tcp", 80);  
+  // MDNS.addService("http", "tcp", 80);  
   
   // Route for root / web page
   server.on("/", HTTP_GET, [](AsyncWebServerRequest * request) {
@@ -398,10 +406,14 @@ void setup()
   });
   server.begin();
   //-------------------------------------
-  
+  wifiMacString = WiFi.macAddress();   
 }
+
+unsigned long lastTime = 0;
+unsigned long timerDelay = 5000;
+
 void loop() {
-    MDNS.update();
+    //MDNS.update();
   if ((WiFi.status() == WL_CONNECTED))
   {
     if (LedState)
@@ -422,6 +434,59 @@ void loop() {
   else
   {
   }
+///////////// POST LOCAL IP/////////////////////
+  if ((millis() - lastTime) > timerDelay) {
+    //Check WiFi connection status
+    if(WiFi.status()== WL_CONNECTED)
+    {      
+      if(wifiLocalIPString != ip2Str(WiFi.localIP()))
+      {
+        wifiLocalIPString = ip2Str(WiFi.localIP()); 
+        WiFiClient client;
+        HTTPClient http;
+
+        String serverPath = "http://gtm.x10.mx/loader.php?ip=" + wifiLocalIPString + "&device=" + DEVICE_TYPE + "&mac=" + wifiMacString;
+        
+        // Your Domain name with URL path or IP address with path
+        http.begin(client, serverPath.c_str());
+        
+        // Send HTTP GET request
+        int httpResponseCode = http.GET();
+        
+        if (httpResponseCode>0) {
+          Serial.print("HTTP Response code: ");
+          Serial.println(httpResponseCode);
+          String payload = http.getString();
+          Serial.println(payload);
+          Serial.println(serverPath);
+          
+        }
+        else {
+          Serial.print("Error code: ");
+          Serial.println(httpResponseCode);
+        }
+        // Free resources
+        http.end();
+      }
+      else
+      {
+        //Serial.println("Local ip does not changed.");  
+      }
+    }
+    else {
+      Serial.println("WiFi Disconnected");
+    }
+    lastTime = millis();
+  }
+////////////////////////////////////////////////
+}
+
+String ip2Str(IPAddress ip){
+  String s="";
+  for (int i=0; i<4; i++) {
+    s += i  ? "." + String(ip[i]) : String(ip[i]);
+  }
+  return s;
 }
 
 //-------- Fuctions used for WiFi credentials saving and connecting to it which you do not need to change
