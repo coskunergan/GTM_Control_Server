@@ -5,7 +5,7 @@
 
     Author: Coskun ERGAN
 
-    V-1.0
+    V1.0
 
     // AP IP = 192.168.4.1
 */
@@ -14,6 +14,9 @@
 #include <ESPAsyncTCP.h>
 #include <EEPROM.h>
 //#include <ESP8266mDNS.h>
+
+#include <Wire.h>
+#include "typedef.h"
 
 //#define DEVICE_TYPE "test"
 #define DEVICE_TYPE "i6s02b"
@@ -27,35 +30,28 @@ const char *ssid = "text";
 const char *passphrase = "text";
 String st;
 String content;
+const char *PARAM_INPUT_1 = "state";
+const char *PARAM_INPUT_2 = "value";
+
+String StrSliderValue1 = "0";
+String StrSliderValue2 = "0";
+String StrSliderValue3 = "0";
+String StrSliderValue4 = "0";
+
+String wifiMacString;
+String wifiLocalIPString;
+
+unsigned long lastTime = 0;
+
+#define LOCAL_IP_SAVE_PERIOD 5000
 
 //Function Decalration
 bool testWifi(void);
 void launchWeb(void);
 void setupAP(void);
 
-//--------- GTM webpage----------------
-
-const char *PARAM_INPUT_1 = "state";
-const char *PARAM_INPUT_2 = "value";
-
-const int output = 2;
-
-String timerSliderValue1 = "0";
-String timerSliderValue2 = "0";
-String timerSliderValue3 = "0";
-String timerSliderValue4 = "0";
-
 // Create AsyncWebServer object on port 80
 AsyncWebServer server(80);
-
-IPAddress local_IP(192, 168, 20, 21);
-IPAddress gateway(192, 168, 1, 1);
-IPAddress subnet(255, 255, 0, 0);
-IPAddress primaryDNS(8, 8, 8, 8);
-IPAddress secondaryDNS(8, 8, 4, 4);
-
-String wifiMacString;
-String wifiLocalIPString;
 
 const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE HTML><html>
@@ -81,16 +77,16 @@ const char index_html[] PROGMEM = R"rawliteral(
 </head>
 <body>
   <h2>GTM Hob Control</h2>
-  <p>Zone 1 Level <span id="timerValue1">%TIMERVALUE1%</span> </p>
-  <p><input type="range" oninput="updateSliderTimer1(this)" id="timerSlider1" min="0" max="10" value="%TIMERVALUE1%" step="1" class="slider2"></p>  
-  <p>Zone 2 Level <span id="timerValue2">%TIMERVALUE2%</span> </p>
-  <p><input type="range" oninput="updateSliderTimer2(this)" id="timerSlider2" min="0" max="10" value="%TIMERVALUE2%" step="1" class="slider2"></p>  
-  <p>Zone 3 Level <span id="timerValue3">%TIMERVALUE3%</span> </p>
-  <p><input type="range" oninput="updateSliderTimer3(this)" id="timerSlider3" min="0" max="10" value="%TIMERVALUE3%" step="1" class="slider2"></p>  
-  <p>Zone 4 Level <span id="timerValue4">%TIMERVALUE4%</span> </p>
-  <p><input type="range" oninput="updateSliderTimer4(this)" id="timerSlider4" min="0" max="10" value="%TIMERVALUE4%" step="1" class="slider2"></p>  
+  <p>Zone 1 Level <span id="ZoneLevel1">%SLIDERVALUE1%</span> </p>
+  <p><input type="range" onmousedown="selectZone('1');" ontouchstart="selectZone('1');" onmouseup="selectZone('1');" ontouchend="selectZone('1');" oninput="updateSlider1(this)" id="innerSlider1" min="0" max="10" value="%SLIDERVALUE1%" step="1" class="slider2"></p>  
+  <p>Zone 2 Level <span id="ZoneLevel2">%SLIDERVALUE2%</span> </p>
+  <p><input type="range" onmousedown="selectZone('2');" ontouchstart="selectZone('2');" onmouseup="selectZone('2');" ontouchend="selectZone('2');" oninput="updateSlider2(this)" id="innerSlider2" min="0" max="10" value="%SLIDERVALUE2%" step="1" class="slider2"></p>  
+  <p>Zone 3 Level <span id="ZoneLevel3">%SLIDERVALUE3%</span> </p>
+  <p><input type="range" onmousedown="selectZone('3');" ontouchstart="selectZone('3');" onmouseup="selectZone('3');" ontouchend="selectZone('3');" oninput="updateSlider3(this)" id="innerSlider3" min="0" max="10" value="%SLIDERVALUE3%" step="1" class="slider2"></p>  
+  <p>Zone 4 Level <span id="ZoneLevel4">%SLIDERVALUE4%</span> </p>
+  <p><input type="range" onmousedown="selectZone('4');" ontouchstart="selectZone('4');" onmouseup="selectZone('4');" ontouchend="selectZone('4');" oninput="updateSlider4(this)" id="innerSlider4" min="0" max="10" value="%SLIDERVALUE4%" step="1" class="slider2"></p>  
   <p>Power On/Off</p>
-  %BUTTONPLACEHOLDER%
+  <p>%BUTTONPLACEHOLDER%&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</p>
 <script>
 function toggleCheckbox(element) {
   var xhr = new XMLHttpRequest();
@@ -101,98 +97,103 @@ function toggleCheckbox(element) {
   else
   {    
     xhr.open("GET", "/update?state=0", true); xhr.send();
-     document.getElementById("timerValue1").innerHTML = "0";
-     document.getElementById("timerSlider1").value ="0";
-     document.getElementById("timerValue2").innerHTML = "0";
-     document.getElementById("timerSlider2").value ="0";
-     document.getElementById("timerValue3").innerHTML = "0";
-     document.getElementById("timerSlider3").value ="0";
-     document.getElementById("timerValue4").innerHTML = "0";
-     document.getElementById("timerSlider4").value ="0";
+     document.getElementById("ZoneLevel1").innerHTML = "0";
+     document.getElementById("innerSlider1").value ="0";
+     document.getElementById("ZoneLevel2").innerHTML = "0";
+     document.getElementById("innerSlider2").value ="0";
+     document.getElementById("ZoneLevel3").innerHTML = "0";
+     document.getElementById("innerSlider3").value ="0";
+     document.getElementById("ZoneLevel4").innerHTML = "0";
+     document.getElementById("innerSlider4").value ="0";
   }
 }
-function updateSliderTimer1(element) {
-  var sliderValue = document.getElementById("timerSlider1").value;
+function selectZone(x) {
+     var xhr = new XMLHttpRequest();
+     xhr.open("GET", "/select?value=" + x, true);
+     xhr.send();
+}
+function updateSlider1(element) {
+  var sliderValue = document.getElementById("innerSlider1").value;
   if(document.getElementById("output").checked == false)
   {
-     document.getElementById("timerValue1").innerHTML = "0";
-     document.getElementById("timerSlider1").value ="0";
+     document.getElementById("ZoneLevel1").innerHTML = "0";
+     document.getElementById("innerSlider1").value ="0";
   }
   else
   {
     if(sliderValue == "10")
     {
-      document.getElementById("timerValue1").innerHTML = "Boost";  
+      document.getElementById("ZoneLevel1").innerHTML = "P";  
     }
     else
     {
-      document.getElementById("timerValue1").innerHTML = sliderValue;
+      document.getElementById("ZoneLevel1").innerHTML = sliderValue;
     }
   }
   var xhr = new XMLHttpRequest();
   xhr.open("GET", "/slider1?value="+sliderValue, true);
   xhr.send();
 }
-function updateSliderTimer2(element) {
-  var sliderValue = document.getElementById("timerSlider2").value;
+function updateSlider2(element) {
+  var sliderValue = document.getElementById("innerSlider2").value;
   if(document.getElementById("output").checked == false)
   {
-     document.getElementById("timerValue2").innerHTML = "0";
-     document.getElementById("timerSlider2").value ="0";
+     document.getElementById("ZoneLevel2").innerHTML = "0";
+     document.getElementById("innerSlider2").value ="0";
   }
   else
   {
     if(sliderValue == "10")
     {
-      document.getElementById("timerValue2").innerHTML = "Boost";  
+      document.getElementById("ZoneLevel2").innerHTML = "P";  
     }
     else
     {
-      document.getElementById("timerValue2").innerHTML = sliderValue;
+      document.getElementById("ZoneLevel2").innerHTML = sliderValue;
     }
   }
   var xhr = new XMLHttpRequest();
   xhr.open("GET", "/slider2?value="+sliderValue, true);
   xhr.send();
 }
-function updateSliderTimer3(element) {
-  var sliderValue = document.getElementById("timerSlider3").value;
+function updateSlider3(element) {
+  var sliderValue = document.getElementById("innerSlider3").value;
   if(document.getElementById("output").checked == false)
   {
-     document.getElementById("timerValue3").innerHTML = "0";
-     document.getElementById("timerSlider3").value ="0";
+     document.getElementById("ZoneLevel3").innerHTML = "0";
+     document.getElementById("innerSlider3").value ="0";
   }
   else
   {
     if(sliderValue == "10")
     {
-      document.getElementById("timerValue3").innerHTML = "Boost";  
+      document.getElementById("ZoneLevel3").innerHTML = "P";  
     }
     else
     {
-      document.getElementById("timerValue3").innerHTML = sliderValue;
+      document.getElementById("ZoneLevel3").innerHTML = sliderValue;
     }
   }
   var xhr = new XMLHttpRequest();
   xhr.open("GET", "/slider3?value="+sliderValue, true);
   xhr.send();
 }
-function updateSliderTimer4(element) {
-  var sliderValue = document.getElementById("timerSlider4").value;
+function updateSlider4(element) {
+  var sliderValue = document.getElementById("innerSlider4").value;
   if(document.getElementById("output").checked == false)
   {
-     document.getElementById("timerValue4").innerHTML = "0";
-     document.getElementById("timerSlider4").value ="0";
+     document.getElementById("ZoneLevel4").innerHTML = "0";
+     document.getElementById("innerSlider4").value ="0";
   }
   else
   {
     if(sliderValue == "10")
     {
-      document.getElementById("timerValue4").innerHTML = "Boost";  
+      document.getElementById("ZoneLevel4").innerHTML = "P";  
     }
     else
     {
-      document.getElementById("timerValue4").innerHTML = sliderValue;
+      document.getElementById("ZoneLevel4").innerHTML = sliderValue;
     }
   }
   var xhr = new XMLHttpRequest();
@@ -203,8 +204,7 @@ function updateSliderTimer4(element) {
 </body>
 </html>
 )rawliteral";
-
-// Replaces placeholder with button section in your web page
+/*****************************************************************/
 String processor(const String& var){
   //Serial.println(var);
   if(var == "BUTTONPLACEHOLDER"){
@@ -213,22 +213,23 @@ String processor(const String& var){
     buttons+= "<p><label class=\"switch\"><input type=\"checkbox\" onchange=\"toggleCheckbox(this)\" id=\"output\" " + outputStateValue + "><span class=\"slider\"></span></label></p>";
     return buttons;
   }
-  else if(var == "TIMERVALUE1"){
-    return timerSliderValue1;  
+  else if(var == "SLIDERVALUE1"){
+    return StrSliderValue1;  
   }
-  else if(var == "TIMERVALUE2"){
-    return timerSliderValue2;
+  else if(var == "SLIDERVALUE2"){
+    return StrSliderValue2;
   }  
-  else if(var == "TIMERVALUE3"){
-    return timerSliderValue3;
+  else if(var == "SLIDERVALUE3"){
+    return StrSliderValue3;
   }
-  else if(var == "TIMERVALUE4"){
-    return timerSliderValue4;
+  else if(var == "SLIDERVALUE4"){
+    return StrSliderValue4;
   }
   return String();
 }
-
-String outputState(){
+/*****************************************************************/
+String outputState()
+{
   if(LedState){
     return "checked";
   }
@@ -237,12 +238,9 @@ String outputState(){
   }
   return "";
 }
-//-------------------------------------
-
-
+/*****************************************************************/
 void setup()
 {
-
   Serial.begin(115200); //Initialising if(DEBUG)Serial Monitor
   Serial.println();
   Serial.println("Disconnecting previously connected WiFi");
@@ -334,14 +332,12 @@ void setup()
     Serial.println(inputMessage);
     request->send(200, "text/plain", "OK");
   });
-
-  // Send a GET request to <ESP_IP>/slider?value=<inputMessage>
   server.on("/slider1", HTTP_GET, [] (AsyncWebServerRequest * request) {
     String inputMessage;
-    // GET input1 value on <ESP_IP>/slider?value=<inputMessage>
     if (request->hasParam(PARAM_INPUT_2)) {
       inputMessage = request->getParam(PARAM_INPUT_2)->value();
-      timerSliderValue1 = inputMessage;
+      StrSliderValue1 = inputMessage;
+      Send_Slider(inputMessage.toInt());
     }
     else {
       inputMessage = "No message sent";
@@ -355,10 +351,10 @@ void setup()
   });
   server.on("/slider2", HTTP_GET, [] (AsyncWebServerRequest * request) {
     String inputMessage;
-    // GET input1 value on <ESP_IP>/slider?value=<inputMessage>
     if (request->hasParam(PARAM_INPUT_2)) {
       inputMessage = request->getParam(PARAM_INPUT_2)->value();
-      timerSliderValue2 = inputMessage;
+      StrSliderValue2 = inputMessage;
+      Send_Slider(inputMessage.toInt());
     }
     else {
       inputMessage = "No message sent";
@@ -372,10 +368,10 @@ void setup()
   });  
   server.on("/slider3", HTTP_GET, [] (AsyncWebServerRequest * request) {
     String inputMessage;
-    // GET input1 value on <ESP_IP>/slider?value=<inputMessage>
     if (request->hasParam(PARAM_INPUT_2)) {
       inputMessage = request->getParam(PARAM_INPUT_2)->value();
-      timerSliderValue3 = inputMessage;
+      StrSliderValue3 = inputMessage;
+      Send_Slider(inputMessage.toInt());
     }
     else {
       inputMessage = "No message sent";
@@ -389,10 +385,10 @@ void setup()
   });
       server.on("/slider4", HTTP_GET, [] (AsyncWebServerRequest * request) {
     String inputMessage;
-    // GET input1 value on <ESP_IP>/slider?value=<inputMessage>
     if (request->hasParam(PARAM_INPUT_2)) {
       inputMessage = request->getParam(PARAM_INPUT_2)->value();
-      timerSliderValue4 = inputMessage;
+      StrSliderValue4 = inputMessage;
+      Send_Slider(inputMessage.toInt());
     }
     else {
       inputMessage = "No message sent";
@@ -406,13 +402,30 @@ void setup()
   });
   server.begin();
   //-------------------------------------
+   server.on("/select", HTTP_GET, [] (AsyncWebServerRequest * request) {
+    String inputMessage;
+    if (request->hasParam(PARAM_INPUT_2)) {
+      inputMessage = request->getParam(PARAM_INPUT_2)->value();
+      Send_SelectZone(inputMessage.toInt());       
+    }
+    else {
+      inputMessage = "No message sent";
+    }
+    request->send(200, "text/plain", "OK");
+  });
+  //-------------------------------------
   wifiMacString = WiFi.macAddress();   
+
+  //------------------------------------
+  I2C_Setup();
 }
-
-unsigned long lastTime = 0;
-unsigned long timerDelay = 5000;
-
+/**************************************************************************/
 void loop() {
+
+  static int LastLedState = 0;
+  //-----I2C------------------------------------
+    I2C_Procces();
+  //-----------------------------------------
     //MDNS.update();
   if ((WiFi.status() == WL_CONNECTED))
   {
@@ -423,19 +436,28 @@ void loop() {
     else
     {
       digitalWrite(LED_BUILTIN, HIGH);
-      timerSliderValue1 = "0";
-      timerSliderValue2 = "0";
-      timerSliderValue3 = "0";
-      timerSliderValue4 = "0";      
+      StrSliderValue1 = "0";
+      StrSliderValue2 = "0";
+      StrSliderValue3 = "0";
+      StrSliderValue4 = "0";      
     }
-    delay(10);
-    //LedState=!LedState;
+    if(LedState != LastLedState)
+    {
+      LastLedState = LedState;
+      if(LedState)
+      {
+        Send_PowerOn();
+      }
+      else
+      {
+        Send_PowerOff();
+      }
+    }
   }
-  else
-  {
-  }
-///////////// POST LOCAL IP/////////////////////
-  if ((millis() - lastTime) > timerDelay) {
+  //----------------------------------------------------
+  // POST LOCAL IP 
+  //----------------------------------------------------
+  if ((millis() - lastTime) > LOCAL_IP_SAVE_PERIOD) {
     //Check WiFi connection status
     if(WiFi.status()== WL_CONNECTED)
     {      
@@ -458,14 +480,12 @@ void loop() {
           Serial.println(httpResponseCode);
           String payload = http.getString();
           Serial.println(payload);
-          Serial.println(serverPath);
-          
+          Serial.println(serverPath);          
         }
         else {
           Serial.print("Error code: ");
           Serial.println(httpResponseCode);
         }
-        // Free resources
         http.end();
       }
       else
@@ -478,18 +498,17 @@ void loop() {
     }
     lastTime = millis();
   }
-////////////////////////////////////////////////
 }
-
-String ip2Str(IPAddress ip){
+/*****************************************************************/
+String ip2Str(IPAddress ip)
+{
   String s="";
   for (int i=0; i<4; i++) {
     s += i  ? "." + String(ip[i]) : String(ip[i]);
   }
   return s;
 }
-
-//-------- Fuctions used for WiFi credentials saving and connecting to it which you do not need to change
+/*****************************************************************/
 bool testWifi(void)
 {
   int c = 0;
@@ -507,7 +526,7 @@ bool testWifi(void)
   Serial.println("Connect timed out, opening AP");
   return false;
 }
-
+/*****************************************************************/
 void launchWeb()
 {
   Serial.println("");
@@ -522,7 +541,7 @@ void launchWeb()
   server.begin();
   Serial.println("Server started");
 }
-
+/*****************************************************************/
 void setupAP(void)
 {
   WiFi.mode(WIFI_STA);
@@ -570,7 +589,7 @@ void setupAP(void)
   launchWeb();
   Serial.println("over");
 }
-
+/*****************************************************************/
 void createWebServer()
 {
   {
@@ -638,3 +657,6 @@ void createWebServer()
     });
   }
 }
+/*****************************************************************/
+/*****************************************************************/
+/*****************************************************************/
