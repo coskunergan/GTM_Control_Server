@@ -76,7 +76,7 @@ const char index_html[] PROGMEM = R"rawliteral(
   </style>
 </head>
 <body>
-  <h2>GTM Hob Control</h2>
+  <h2>GTM Hob Control V1.0</h2>
   <p>Zone 1 Level <span id="ZoneLevel1">%SLIDERVALUE1%</span> </p>
   <p><input type="range" onmousedown="selectZone('1');" ontouchstart="selectZone('1');" onmouseup="selectZone('1');" ontouchend="selectZone('1');" oninput="updateSlider1(this)" id="innerSlider1" min="0" max="10" value="%SLIDERVALUE1%" step="1" class="slider2"></p>  
   <p>Zone 2 Level <span id="ZoneLevel2">%SLIDERVALUE2%</span> </p>

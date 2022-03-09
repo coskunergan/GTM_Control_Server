@@ -179,8 +179,7 @@ void I2C_Key_Time(void)
 /******************************************************/
 void Send_PowerOn(void)
 {
-    KeyListPush(KEY_BITS(KEY_ON_OFF), KEY_TIME_MS(150));
-    KeyListPush(KEY_BITS(KEY_ON_OFF), KEY_TIME_MS(2000));
+    KeyListPush(KEY_BITS(KEY_ON_OFF) | KEY_BITS(KEY_LONG), KEY_TIME_MS(300));
 }
 /******************************************************/
 void Send_PowerOff(void)

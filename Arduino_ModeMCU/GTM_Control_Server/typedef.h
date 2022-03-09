@@ -14,6 +14,8 @@
 #define   KEY_BOOST     19
 #define   KEY_TIMER     20
 
+#define   KEY_LONG      32
+
 #define KEY_BITS(x)  (1 << (x - 1))
 #define KEY_TIME_MS(x)  (x / 30)
 
@@ -92,4 +94,3 @@ typedef enum
     CHAR_DUAL,
     CHAR_NULL
 } Character_t;
-
