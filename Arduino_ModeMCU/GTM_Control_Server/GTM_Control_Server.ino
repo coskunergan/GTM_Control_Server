@@ -9,14 +9,29 @@
 
     // AP IP = 192.168.4.1
 */
-#include <ESPAsyncWebServer.h>
-#include <ESP8266HTTPClient.h>
+#ifdef ESP32
+
+#include <AsyncTCP.h>
+#include <HTTPClient.h>
+
+#elif defined(ESP8266)
+
 #include <ESPAsyncTCP.h>
+#include <ESP8266HTTPClient.h>
+
+#endif
+
+#include <ESPAsyncWebServer.h>
+
 #include <EEPROM.h>
 //#include <ESP8266mDNS.h>
 
 #include <Wire.h>
 #include "typedef.h"
+
+#ifdef ESP32
+#define LED_BUILTIN  3
+#endif
 
 #define DEVICE_TYPE "test"
 //#define DEVICE_TYPE "i6s02b"
@@ -564,7 +579,8 @@ void setupAP(void)
       Serial.print(" (");
       Serial.print(WiFi.RSSI(i));
       Serial.print(")");
-      Serial.println((WiFi.encryptionType(i) == ENC_TYPE_NONE) ? " " : "*");
+      //Serial.println((WiFi.encryptionType(i) == ENC_TYPE_NONE) ? " " : "*");
+      Serial.print(" ");
       delay(10);
     }
   }
@@ -579,7 +595,8 @@ void setupAP(void)
     st += WiFi.RSSI(i);
 
     st += ")";
-    st += (WiFi.encryptionType(i) == ENC_TYPE_NONE) ? " " : "*";
+    //st += (WiFi.encryptionType(i) == ENC_TYPE_NONE) ? " " : "*";
+    st += " ";
     st += "</li>";
   }
   st += "</ol>";
@@ -646,7 +663,11 @@ void createWebServer()
 
         content = "{\"Success\":\"saved to eeprom... reset to boot into new wifi\"}";
         statusCode = 200;
+#ifdef ESP32
+        ESP.restart();
+#elif defined(ESP8266)
         ESP.reset();
+#endif          
       } else {
         content = "{\"Error\":\"404 not found\"}";
         statusCode = 404;

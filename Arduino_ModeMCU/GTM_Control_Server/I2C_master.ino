@@ -21,6 +21,11 @@ uint8_t KeyRetry = 0;
 unsigned long DisplayTimePreviousMillis = 0;
 unsigned long KeyTimePreviousMillis = 0;
 
+#ifdef ESP32
+#define D1   1
+#define D2   2
+#endif
+
 #define KEY_TIME_TICK_MS  30
 #define DISPLAY_TIME_TICK_MS  100
 #define KEY_LIST_SIZE 32
