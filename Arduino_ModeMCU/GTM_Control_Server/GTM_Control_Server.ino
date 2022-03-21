@@ -13,6 +13,7 @@
 
 #include <AsyncTCP.h>
 #include <HTTPClient.h>
+#include <esp_task_wdt.h>
 
 #elif defined(ESP8266)
 
@@ -59,6 +60,8 @@ String wifiLocalIPString;
 unsigned long lastTime = 0;
 
 #define LOCAL_IP_SAVE_PERIOD 5000
+//20 seconds WDT
+#define WDT_TIMEOUT 20
 
 //Function Decalration
 bool testWifi(void);
@@ -256,6 +259,9 @@ String outputState()
 /*****************************************************************/
 void setup()
 {
+  esp_task_wdt_init(WDT_TIMEOUT, true); //enable panic so ESP32 restarts
+  esp_task_wdt_add(NULL); //add current thread to WDT watch
+    
   Serial.begin(115200); //Initialising if(DEBUG)Serial Monitor
   Serial.println();
   Serial.println("Disconnecting previously connected WiFi");
@@ -436,7 +442,7 @@ void setup()
 }
 /**************************************************************************/
 void loop() {
-
+  static bool ip_send_status = false;
   static int LastLedState = 0;
   //-----I2C------------------------------------
     I2C_Procces();
@@ -491,6 +497,7 @@ void loop() {
         int httpResponseCode = http.GET();
         
         if (httpResponseCode>0) {
+          ip_send_status=true;
           Serial.print("HTTP Response code: ");
           Serial.println(httpResponseCode);
           String payload = http.getString();
@@ -505,6 +512,10 @@ void loop() {
       }
       else
       {
+        if(ip_send_status == true)
+        {
+          esp_task_wdt_reset();
+        }
         //Serial.println("Local ip does not changed.");  
       }
     }
