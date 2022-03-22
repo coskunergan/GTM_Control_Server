@@ -5,7 +5,7 @@
 
     Author: Coskun ERGAN
 
-    V1.0
+    V1.1
 
     // AP IP = 192.168.4.1
 */
@@ -34,8 +34,8 @@
 #define LED_BUILTIN  3
 #endif
 
-#define DEVICE_TYPE "test"
-//#define DEVICE_TYPE "i6s02b"
+//#define DEVICE_TYPE "test"
+#define DEVICE_TYPE "i6s02b"
 //#define DEVICE_TYPE "i6s09b"
 
 //Variables
@@ -75,7 +75,7 @@ const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE HTML><html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GTM Hob Control V1.0</title>
+  <title>GTM Hob Control V1.1</title>
   <style>
     html {font-family: Arial; display: inline-block; text-align: center;}
     h2 {font-size: 1.4rem;}
@@ -94,7 +94,7 @@ const char index_html[] PROGMEM = R"rawliteral(
   </style>
 </head>
 <body>
-  <h2>GTM Hob Control V1.0</h2>
+  <h2>GTM Hob Control V1.1</h2>
   <p>Zone 1 Level <span id="ZoneLevel1">%SLIDERVALUE1%</span> </p>
   <p><input type="range" onmousedown="selectZone('1');" ontouchstart="selectZone('1');" onmouseup="selectZone('1');" ontouchend="selectZone('1');" oninput="updateSlider1(this)" id="innerSlider1" min="0" max="10" value="%SLIDERVALUE1%" step="1" class="slider2"></p>  
   <p>Zone 2 Level <span id="ZoneLevel2">%SLIDERVALUE2%</span> </p>
@@ -258,9 +258,14 @@ String outputState()
 }
 /*****************************************************************/
 void setup()
-{
+{  
+#ifdef ESP32  
   esp_task_wdt_init(WDT_TIMEOUT, true); //enable panic so ESP32 restarts
   esp_task_wdt_add(NULL); //add current thread to WDT watch
+#else     
+   ESP.wdtDisable(); // 6 sec
+   ESP.wdtFeed();
+#endif  
     
   Serial.begin(115200); //Initialising if(DEBUG)Serial Monitor
   Serial.println();
@@ -318,8 +323,18 @@ void setup()
 
   while ((WiFi.status() != WL_CONNECTED))
   {
+    static int count = 0;
+        
     Serial.print(".");
     delay(100);
+    if(++count < 1800) // 3 dk
+    {
+#ifdef ESP32
+    esp_task_wdt_reset();
+#else          
+    ESP.wdtFeed();
+#endif     
+    }
   }
 
    Serial.println(WiFi.localIP());
@@ -498,6 +513,11 @@ void loop() {
         
         if (httpResponseCode>0) {
           ip_send_status=true;
+#ifdef ESP32
+          esp_task_wdt_reset();
+#else          
+          ESP.wdtFeed();
+#endif               
           Serial.print("HTTP Response code: ");
           Serial.println(httpResponseCode);
           String payload = http.getString();
@@ -513,8 +533,12 @@ void loop() {
       else
       {
         if(ip_send_status == true)
-        {
+        {               
+#ifdef ESP32
           esp_task_wdt_reset();
+#else          
+          ESP.wdtFeed();
+#endif          
         }
         //Serial.println("Local ip does not changed.");  
       }
@@ -547,6 +571,11 @@ bool testWifi(void)
     delay(500);
     Serial.print("*");
     c++;
+#ifdef ESP32
+    esp_task_wdt_reset();
+#else          
+    ESP.wdtFeed();
+#endif      
   }
   Serial.println("");
   Serial.println("Connect timed out, opening AP");
@@ -674,11 +703,9 @@ void createWebServer()
 
         content = "{\"Success\":\"saved to eeprom... reset to boot into new wifi\"}";
         statusCode = 200;
-#ifdef ESP32
+
         ESP.restart();
-#elif defined(ESP8266)
-        ESP.reset();
-#endif          
+
       } else {
         content = "{\"Error\":\"404 not found\"}";
         statusCode = 404;
