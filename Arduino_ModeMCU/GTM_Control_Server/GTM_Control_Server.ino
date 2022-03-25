@@ -525,6 +525,7 @@ void loop() {
           Serial.println(serverPath);          
         }
         else {
+          ip_send_status=false;
           Serial.print("Error code: ");
           Serial.println(httpResponseCode);
         }
