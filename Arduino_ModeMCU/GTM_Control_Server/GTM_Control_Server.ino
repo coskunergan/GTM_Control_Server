@@ -34,6 +34,7 @@
 #define LED_BUILTIN  3
 #endif
 
+//#define DEVICE_TYPE "iot"
 //#define DEVICE_TYPE "test"
 #define DEVICE_TYPE "i6s02b"
 //#define DEVICE_TYPE "i6s09b"
@@ -503,7 +504,7 @@ void loop() {
         WiFiClient client;
         HTTPClient http;
 
-        String serverPath = "http://gtm.x10.mx/loader.php?ip=" + wifiLocalIPString + "&device=" + DEVICE_TYPE + "&mac=" + wifiMacString;
+        String serverPath = "http://gtmeu.com.tr/loader.php?ip=" + wifiLocalIPString + "&device=" + DEVICE_TYPE + "&mac=" + wifiMacString;
         
         // Your Domain name with URL path or IP address with path
         http.begin(client, serverPath.c_str());
