@@ -35,8 +35,8 @@
 #endif
 
 //#define DEVICE_TYPE "iot"
-//#define DEVICE_TYPE "test"
-#define DEVICE_TYPE "i6s02b"
+#define DEVICE_TYPE "test"
+//#define DEVICE_TYPE "i6s02b"
 //#define DEVICE_TYPE "i6s09b"
 
 //Variables
