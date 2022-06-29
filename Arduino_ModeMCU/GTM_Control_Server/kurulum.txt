@@ -5,3 +5,9 @@ http://arduino.esp8266.com/stable/package_esp8266com_index.json
 
 Board Manager içinde "ESP8266"(büyük harfle) yaz ve ara community i kur.
 Board Manager içinde "ESP32 C3"(büyük harfle) yaz ara kur.
+
+iot_com lib;
+https://github.com/coskunergan/iot_com
+
+WS2812B lib;
+https://github.com/coskunergan/esp32_ws2812b_control

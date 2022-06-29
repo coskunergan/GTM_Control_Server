@@ -9,6 +9,7 @@
 
     // AP IP = 192.168.4.1
 */
+
 #ifdef ESP32
 
 #include <AsyncTCP.h>
@@ -25,24 +26,32 @@
 #include <ESPAsyncWebServer.h>
 
 #include <EEPROM.h>
-//#include <ESP8266mDNS.h>
-
+#include "iot_com.h"
 #include <Wire.h>
-#include "typedef.h"
+
+#include "esp32_ws_lib.h"
 
 #ifdef ESP32
 #define LED_BUILTIN  3
+#define WS_DATA_PIN  4
+#define D1 1
+#define D2 2
 #endif
 
 //#define DEVICE_TYPE "iot"
-#define DEVICE_TYPE "test"
+//#define DEVICE_TYPE "test"
 //#define DEVICE_TYPE "i6s02b"
 //#define DEVICE_TYPE "i6s09b"
+#define DEVICE_TYPE "i7i02b"
+
+Iot_Com Iot_Com(0x60, D1, D2);
+
+WsLed_Control WsLed_Control(WS_DATA_PIN);
 
 //Variables
 int i = 0;
 int statusCode;
-int LedState = 0;
+bool ToggleButtonState;
 const char *ssid = "text";
 const char *passphrase = "text";
 String st;
@@ -50,19 +59,23 @@ String content;
 const char *PARAM_INPUT_1 = "state";
 const char *PARAM_INPUT_2 = "value";
 
-String StrSliderValue1 = "0";
-String StrSliderValue2 = "0";
-String StrSliderValue3 = "0";
-String StrSliderValue4 = "0";
-
+String StrSliderValue[IOT_NUMBER_OF_ZONE];
+String StrZoneDisplayValue[IOT_NUMBER_OF_ZONE];
 String wifiMacString;
 String wifiLocalIPString;
 
-unsigned long lastTime = 0;
+unsigned long TimeMemory1 = 0;
+unsigned long TimeMemory2 = 0;
+unsigned long TimeMemory3 = 500;
+
+Colors_t select_color = RED;
 
 #define LOCAL_IP_SAVE_PERIOD 5000
+#define STRING_PROCCES_PERIOD 100
+
 //20 seconds WDT
 #define WDT_TIMEOUT 20
+bool wdt_pass_status = false;
 
 //Function Decalration
 bool testWifi(void);
@@ -76,12 +89,38 @@ const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE HTML><html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GTM Hob Control V1.1</title>
+  <meta http-equiv='refresh' content='30'>
+  <title>GTM Hob Control V1.2</title>
   <style>
     html {font-family: Arial; display: inline-block; text-align: center;}
     h2 {font-size: 1.4rem;}
     p {font-size: 1.2rem;}
     body {max-width: 600px; margin:0px auto; padding-bottom: 25px;}
+    .button {
+        padding: 10px 20px;
+        font-size: 24px;
+        text-align: center;
+        outline: none;
+        color: #fff;
+        background-color: #2f4468;
+        border: none;
+        border-radius: 5px;
+        box-shadow: 0 6px #999;
+        cursor: pointer;
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        -khtml-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        user-select: none;
+        -webkit-tap-highlight-color: rgba(0,0,0,0);
+      }  
+    .button:hover {background-color: #1f2e45}
+    .button:active {
+        background-color: #1f2e45;
+        box-shadow: 0 4px #666;
+        transform: translateY(2px);
+      }
     .switch {position: relative; display: inline-block; width: 120px; height: 68px} 
     .switch input {display: none}
     .slider {position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; border-radius: 34px}
@@ -95,58 +134,90 @@ const char index_html[] PROGMEM = R"rawliteral(
   </style>
 </head>
 <body>
-  <h2>GTM Hob Control V1.1</h2>
-  <p>Zone 1 Level <span id="ZoneLevel1">%SLIDERVALUE1%</span> </p>
-  <p><input type="range" onmousedown="selectZone('1');" ontouchstart="selectZone('1');" onmouseup="selectZone('1');" ontouchend="selectZone('1');" oninput="updateSlider1(this)" id="innerSlider1" min="0" max="10" value="%SLIDERVALUE1%" step="1" class="slider2"></p>  
-  <p>Zone 2 Level <span id="ZoneLevel2">%SLIDERVALUE2%</span> </p>
-  <p><input type="range" onmousedown="selectZone('2');" ontouchstart="selectZone('2');" onmouseup="selectZone('2');" ontouchend="selectZone('2');" oninput="updateSlider2(this)" id="innerSlider2" min="0" max="10" value="%SLIDERVALUE2%" step="1" class="slider2"></p>  
-  <p>Zone 3 Level <span id="ZoneLevel3">%SLIDERVALUE3%</span> </p>
-  <p><input type="range" onmousedown="selectZone('3');" ontouchstart="selectZone('3');" onmouseup="selectZone('3');" ontouchend="selectZone('3');" oninput="updateSlider3(this)" id="innerSlider3" min="0" max="10" value="%SLIDERVALUE3%" step="1" class="slider2"></p>  
-  <p>Zone 4 Level <span id="ZoneLevel4">%SLIDERVALUE4%</span> </p>
-  <p><input type="range" onmousedown="selectZone('4');" ontouchstart="selectZone('4');" onmouseup="selectZone('4');" ontouchend="selectZone('4');" oninput="updateSlider4(this)" id="innerSlider4" min="0" max="10" value="%SLIDERVALUE4%" step="1" class="slider2"></p>  
+  <h2>GTM Hob Control V1.2</h2>
+  <p>Zone A: <span id="ZoneLevel1">%ZONEDISPLAYVALUE1%</span> </p>
+  <p><input type="range" onmousedown="selectZone('1');" ontouchstart="selectZone('1');" onmouseup="reselectZone('1');" ontouchend="reselectZone('1');" oninput="updateSlider1(this)" id="innerSlider1" min="0" max="10" value="%SLIDERVALUE1%" step="1" class="slider2"></p>  
+  <p>Zone B: <span id="ZoneLevel2">%ZONEDISPLAYVALUE2%</span> </p>
+  <p><input type="range" onmousedown="selectZone('2');" ontouchstart="selectZone('2');" onmouseup="reselectZone('2');" ontouchend="reselectZone('2');" oninput="updateSlider2(this)" id="innerSlider2" min="0" max="10" value="%SLIDERVALUE2%" step="1" class="slider2"></p>  
+  <p>Zone C: <span id="ZoneLevel3">%ZONEDISPLAYVALUE3%</span> </p>
+  <p><input type="range" onmousedown="selectZone('3');" ontouchstart="selectZone('3');" onmouseup="reselectZone('3');" ontouchend="reselectZone('3');" oninput="updateSlider3(this)" id="innerSlider3" min="0" max="10" value="%SLIDERVALUE3%" step="1" class="slider2"></p>  
+  <p>Zone D: <span id="ZoneLevel4">%ZONEDISPLAYVALUE4%</span> </p>
+  <p><input type="range" onmousedown="selectZone('4');" ontouchstart="selectZone('4');" onmouseup="reselectZone('4');" ontouchend="reselectZone('4');" oninput="updateSlider4(this)" id="innerSlider4" min="0" max="10" value="%SLIDERVALUE4%" step="1" class="slider2"></p>  
   <p>Power On/Off</p>
   <p>%BUTTONPLACEHOLDER%&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</p>
+  <button class="button" onmousedown="buttonCheckbox('push');" ontouchstart="buttonCheckbox('push');">RGB</button>
 <script>
+
+ function buttonCheckbox(x) {
+     var xhr = new XMLHttpRequest();
+     xhr.open("GET", "/" + x, true);
+     xhr.send();
+   }
+
+var myInterval = setInterval(() => {
+    window.location.reload()
+    }, 2000);
 function toggleCheckbox(element) {
-  var xhr = new XMLHttpRequest();
+  var xhr = new XMLHttpRequest(); 
+    
+     clearInterval(myInterval);  
+     myInterval = setInterval(() => {
+     window.location.reload()
+     }, 2000);
+
   if(element.checked)
   { 
     xhr.open("GET", "/update?state=1", true); xhr.send();
+     document.getElementById("ZoneLevel1").innerHTML = "Ready";
+     document.getElementById("ZoneLevel2").innerHTML = "Ready";
+     document.getElementById("ZoneLevel3").innerHTML = "Ready";
+     document.getElementById("ZoneLevel4").innerHTML = "Ready";    
   }
   else
   {    
     xhr.open("GET", "/update?state=0", true); xhr.send();
-     document.getElementById("ZoneLevel1").innerHTML = "0";
      document.getElementById("innerSlider1").value ="0";
-     document.getElementById("ZoneLevel2").innerHTML = "0";
      document.getElementById("innerSlider2").value ="0";
-     document.getElementById("ZoneLevel3").innerHTML = "0";
      document.getElementById("innerSlider3").value ="0";
-     document.getElementById("ZoneLevel4").innerHTML = "0";
      document.getElementById("innerSlider4").value ="0";
+     document.getElementById("ZoneLevel1").innerHTML = "OFF";
+     document.getElementById("ZoneLevel2").innerHTML = "OFF";
+     document.getElementById("ZoneLevel3").innerHTML = "OFF";
+     document.getElementById("ZoneLevel4").innerHTML = "OFF";
   }
 }
+
 function selectZone(x) {
-     var xhr = new XMLHttpRequest();
+     var xhr = new XMLHttpRequest();    
+     clearInterval(myInterval);    
+     xhr.open("GET", "/select?value=" + x, true);     
+     xhr.send();
+}
+function reselectZone(x) {
+     var xhr = new XMLHttpRequest();    
+     myInterval = setInterval(() => {
+     window.location.reload()
+     }, 1000);
      xhr.open("GET", "/select?value=" + x, true);
+     
      xhr.send();
 }
 function updateSlider1(element) {
+  clearInterval(myInterval);  
   var sliderValue = document.getElementById("innerSlider1").value;
   if(document.getElementById("output").checked == false)
   {
-     document.getElementById("ZoneLevel1").innerHTML = "0";
      document.getElementById("innerSlider1").value ="0";
   }
   else
-  {
+  {  
     if(sliderValue == "10")
     {
-      document.getElementById("ZoneLevel1").innerHTML = "P";  
+      document.getElementById("ZoneLevel1").innerHTML = "Level Boost";  
     }
     else
     {
-      document.getElementById("ZoneLevel1").innerHTML = sliderValue;
+      document.getElementById("ZoneLevel1").innerHTML = "Level " + sliderValue;
     }
   }
   var xhr = new XMLHttpRequest();
@@ -154,66 +225,66 @@ function updateSlider1(element) {
   xhr.send();
 }
 function updateSlider2(element) {
+  clearInterval(myInterval);  
   var sliderValue = document.getElementById("innerSlider2").value;
   if(document.getElementById("output").checked == false)
   {
-     document.getElementById("ZoneLevel2").innerHTML = "0";
      document.getElementById("innerSlider2").value ="0";
   }
   else
-  {
+  {    
     if(sliderValue == "10")
     {
-      document.getElementById("ZoneLevel2").innerHTML = "P";  
+      document.getElementById("ZoneLevel2").innerHTML = "Level Boost";  
     }
     else
     {
-      document.getElementById("ZoneLevel2").innerHTML = sliderValue;
-    }
+      document.getElementById("ZoneLevel2").innerHTML = "Level " + sliderValue;
+    }  
   }
   var xhr = new XMLHttpRequest();
   xhr.open("GET", "/slider2?value="+sliderValue, true);
   xhr.send();
 }
 function updateSlider3(element) {
+  clearInterval(myInterval);  
   var sliderValue = document.getElementById("innerSlider3").value;
   if(document.getElementById("output").checked == false)
   {
-     document.getElementById("ZoneLevel3").innerHTML = "0";
      document.getElementById("innerSlider3").value ="0";
   }
   else
-  {
+  {    
     if(sliderValue == "10")
     {
-      document.getElementById("ZoneLevel3").innerHTML = "P";  
+      document.getElementById("ZoneLevel3").innerHTML = "Level Boost";  
     }
     else
     {
-      document.getElementById("ZoneLevel3").innerHTML = sliderValue;
-    }
+      document.getElementById("ZoneLevel3").innerHTML = "Level " + sliderValue;
+    }  
   }
   var xhr = new XMLHttpRequest();
   xhr.open("GET", "/slider3?value="+sliderValue, true);
   xhr.send();
 }
 function updateSlider4(element) {
+  clearInterval(myInterval);  
   var sliderValue = document.getElementById("innerSlider4").value;
   if(document.getElementById("output").checked == false)
   {
-     document.getElementById("ZoneLevel4").innerHTML = "0";
      document.getElementById("innerSlider4").value ="0";
   }
   else
-  {
+  {    
     if(sliderValue == "10")
     {
-      document.getElementById("ZoneLevel4").innerHTML = "P";  
+      document.getElementById("ZoneLevel4").innerHTML = "Level Boost";  
     }
     else
     {
-      document.getElementById("ZoneLevel4").innerHTML = sliderValue;
-    }
+      document.getElementById("ZoneLevel4").innerHTML = "Level " + sliderValue;
+    }  
   }
   var xhr = new XMLHttpRequest();
   xhr.open("GET", "/slider4?value="+sliderValue, true);
@@ -225,7 +296,7 @@ function updateSlider4(element) {
 )rawliteral";
 /*****************************************************************/
 String processor(const String& var){
-  //Serial.println(var);
+
   if(var == "BUTTONPLACEHOLDER"){
     String buttons = "";
     String outputStateValue = outputState();
@@ -233,23 +304,35 @@ String processor(const String& var){
     return buttons;
   }
   else if(var == "SLIDERVALUE1"){
-    return StrSliderValue1;  
+    return StrSliderValue[0];  
   }
   else if(var == "SLIDERVALUE2"){
-    return StrSliderValue2;
+    return StrSliderValue[1];
   }  
   else if(var == "SLIDERVALUE3"){
-    return StrSliderValue3;
+    return StrSliderValue[2];
   }
   else if(var == "SLIDERVALUE4"){
-    return StrSliderValue4;
+    return StrSliderValue[3];
   }
+  else if(var == "ZONEDISPLAYVALUE1"){
+    return StrZoneDisplayValue[0];
+  }
+  else if(var == "ZONEDISPLAYVALUE2"){
+    return StrZoneDisplayValue[1];
+  }
+  else if(var == "ZONEDISPLAYVALUE3"){
+    return StrZoneDisplayValue[2];
+  }
+  else if(var == "ZONEDISPLAYVALUE4"){
+    return StrZoneDisplayValue[3];
+  }      
   return String();
 }
 /*****************************************************************/
 String outputState()
 {
-  if(LedState){
+  if(ToggleButtonState){
     return "checked";
   }
   else {
@@ -277,7 +360,7 @@ void setup()
   pinMode(LED_BUILTIN, OUTPUT);
   Serial.println();
   Serial.println();
-  Serial.println("Startup");
+  Serial.println("Startup V1.0.0");
 
   //---------------------------------------- Read EEPROM for SSID and pass
   Serial.println("Reading EEPROM ssid");
@@ -339,14 +422,6 @@ void setup()
   }
 
    Serial.println(WiFi.localIP());
-
-  // if (!MDNS.begin("gtm")) {             // Start the mDNS responder for esp8266.local
-  //   Serial.println("Error setting up MDNS responder!");
-  // }
-  // Serial.println("mDNS responder started"); 
-  
-  // Add service to MDNS-SD
-  // MDNS.addService("http", "tcp", 80);  
   
   // Route for root / web page
   server.on("/", HTTP_GET, [](AsyncWebServerRequest * request) {
@@ -360,7 +435,16 @@ void setup()
     if (request->hasParam(PARAM_INPUT_1)) {
       inputMessage = request->getParam(PARAM_INPUT_1)->value();
       //digitalWrite(output,inputMessage.toInt());
-      LedState=inputMessage.toInt();
+      ToggleButtonState=inputMessage.toInt();
+      TimeMemory3 = millis();
+      if(ToggleButtonState)
+      {
+          Iot_Com.power_on();        
+      }
+      else
+      {
+          Iot_Com.power_off();        
+      }
     }
     else {
       inputMessage = "No message sent";
@@ -373,13 +457,14 @@ void setup()
     String inputMessage;
     if (request->hasParam(PARAM_INPUT_2)) {
       inputMessage = request->getParam(PARAM_INPUT_2)->value();
-      StrSliderValue1 = inputMessage;
-      Send_Slider(inputMessage.toInt());
+      StrSliderValue[0] = inputMessage;    
+      Iot_Com.set_zone_level(ZONE_1, (Iot_Level_t)inputMessage.toInt());
+      TimeMemory3 = millis();
     }
     else {
       inputMessage = "No message sent";
     }
-    if(LedState)
+    if(ToggleButtonState)
     {
       Serial.print("Z1:");
       Serial.println(inputMessage);
@@ -390,13 +475,14 @@ void setup()
     String inputMessage;
     if (request->hasParam(PARAM_INPUT_2)) {
       inputMessage = request->getParam(PARAM_INPUT_2)->value();
-      StrSliderValue2 = inputMessage;
-      Send_Slider(inputMessage.toInt());
+      StrSliderValue[1] = inputMessage;
+      Iot_Com.set_zone_level(ZONE_2, (Iot_Level_t)inputMessage.toInt());
+      TimeMemory3 = millis();
     }
     else {
       inputMessage = "No message sent";
     }
-    if(LedState)
+    if(ToggleButtonState)
     {
       Serial.print("Z2:");
       Serial.println(inputMessage);
@@ -407,13 +493,14 @@ void setup()
     String inputMessage;
     if (request->hasParam(PARAM_INPUT_2)) {
       inputMessage = request->getParam(PARAM_INPUT_2)->value();
-      StrSliderValue3 = inputMessage;
-      Send_Slider(inputMessage.toInt());
+      StrSliderValue[2] = inputMessage;
+      Iot_Com.set_zone_level(ZONE_3, (Iot_Level_t)inputMessage.toInt());
+      TimeMemory3 = millis();
     }
     else {
       inputMessage = "No message sent";
     }
-    if(LedState)
+    if(ToggleButtonState)
     {
       Serial.print("Z3:");
       Serial.println(inputMessage);
@@ -424,13 +511,14 @@ void setup()
     String inputMessage;
     if (request->hasParam(PARAM_INPUT_2)) {
       inputMessage = request->getParam(PARAM_INPUT_2)->value();
-      StrSliderValue4 = inputMessage;
-      Send_Slider(inputMessage.toInt());
+      StrSliderValue[3] = inputMessage;
+      Iot_Com.set_zone_level(ZONE_4, (Iot_Level_t)inputMessage.toInt());
+      TimeMemory3 = millis();
     }
     else {
       inputMessage = "No message sent";
     }
-    if(LedState)
+    if(ToggleButtonState)
     {
       Serial.print("Z4:");
       Serial.println(inputMessage);
@@ -443,7 +531,7 @@ void setup()
     String inputMessage;
     if (request->hasParam(PARAM_INPUT_2)) {
       inputMessage = request->getParam(PARAM_INPUT_2)->value();
-      Send_SelectZone(inputMessage.toInt());       
+      //Send_SelectZone(inputMessage.toInt());     
     }
     else {
       inputMessage = "No message sent";
@@ -451,53 +539,155 @@ void setup()
     request->send(200, "text/plain", "OK");
   });
   //-------------------------------------
+  server.on("/push", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    select_color = (Colors_t)(((uint8_t)select_color + 1) % NUMBER_OF_COLOR);
+    request->send(200, "text/plain", "ok");
+  });
+  //-------------------------------------
   wifiMacString = WiFi.macAddress();   
-
   //------------------------------------
-  I2C_Setup();
 }
 /**************************************************************************/
-void loop() {
-  static bool ip_send_status = false;
-  static int LastLedState = 0;
-  //-----I2C------------------------------------
-    I2C_Procces();
-  //-----------------------------------------
-    //MDNS.update();
-  if ((WiFi.status() == WL_CONNECTED))
+void loop() 
+{
+  ////////////////////////////////////////////////////////
+  Iot_Com.procces();  
+  ////////////////////////////////////////////////////////
+  if ((millis() - TimeMemory2) > STRING_PROCCES_PERIOD) 
   {
-    if (LedState)
-    {
-      digitalWrite(LED_BUILTIN, LOW);
-    }
-    else
-    {
-      digitalWrite(LED_BUILTIN, HIGH);
-      StrSliderValue1 = "0";
-      StrSliderValue2 = "0";
-      StrSliderValue3 = "0";
-      StrSliderValue4 = "0";      
-    }
-    if(LedState != LastLedState)
-    {
-      LastLedState = LedState;
-      if(LedState)
-      {
-        Send_PowerOn();
-      }
-      else
-      {
-        Send_PowerOff();
-      }
-    }
+      TimeMemory2 = millis();
+      WsLed_Control.loop();
+      //-----------------------------------------
+      Iot_ZoneErrors_t errors; 
+      Iot_ZoneStatus_t status; 
+      Iot_Level_t level; 
+      uint8_t timer_min;
+      bool dot;
+      for(uint8_t zone = 0; zone < IOT_NUMBER_OF_ZONE; zone++)
+      {                   
+          errors.value=Iot_Com.get_zone_error((Zone_t)zone);       
+          status.value=Iot_Com.get_zone_status((Zone_t)zone);
+          level=Iot_Com.get_zone_level((Zone_t)zone);
+          dot=Iot_Com.get_zone_dot_status((Zone_t)zone);
+          timer_min=Iot_Com.get_zone_timer_value((Zone_t)zone);
+          
+          if(level > LEVEL_0)
+          {
+            WsLed_Control.set_zone_color((Led_Zone_t)zone, select_color);
+          }
+          else
+          {
+            WsLed_Control.set_zone_color((Led_Zone_t)zone, BLANK);
+          }
+
+          if(errors.bits.F1_error)
+          {
+            StrZoneDisplayValue[zone] = "<span style=\"color: red;\">Error-F1</span>";
+          }
+          else if(errors.bits.E1_error)
+          {
+            StrZoneDisplayValue[zone] = "<span style=\"color: red;\">Error-E1</span>";
+          }    
+          else if(errors.bits.E2_error)
+          {
+            StrZoneDisplayValue[zone] = "<span style=\"color: red;\">Error-E2</span>";
+          }    
+          else if(errors.bits.E3_error)
+          {
+            StrZoneDisplayValue[zone] = "<span style=\"color: red;\">Error-E3</span>";
+          }    
+          else if(errors.bits.E4_error)
+          {
+            StrZoneDisplayValue[zone] = "<span style=\"color: red;\">Error-E4</span>";
+          }
+          else if(Iot_Com.get_device_status() == DEVICE_PAUSE)
+          {
+            StrZoneDisplayValue[zone] = "Pause";
+          }
+          else if(status.bits.no_pan)   
+          {
+            StrZoneDisplayValue[zone] = "<span style=\"color: blue;\">No Pan</span>";
+          }
+          else if(status.bits.heat)   
+          {
+            StrZoneDisplayValue[zone] = "<span style=\"color: red;\">Heat</span>";
+          }                   
+          else if(status.bits.stby)   
+          {
+            StrZoneDisplayValue[zone] = "Ready";
+          }   
+          else if(status.bits.burning)               
+          {
+            if(level <= LEVEL_9)
+            {
+              StrZoneDisplayValue[zone] = "<b>Level " + String((char)('0' + level)) + "</b>";
+            }           
+            else
+            {
+              StrZoneDisplayValue[zone] = "<b>Level Boost</b>";
+            }
+          }
+          else
+          {
+            StrZoneDisplayValue[zone] = "<span style=\"color: Green;\">Ready</span>";
+          }
+          if(dot)
+          {
+              if(timer_min > 0)
+              {
+                  StrZoneDisplayValue[zone] += " (T: " + String(timer_min) + " min)";
+              }
+              else
+              {
+                StrZoneDisplayValue[zone] += " (T)";
+              }
+          }
+      }      
   }
-  //----------------------------------------------------
-  // POST LOCAL IP 
-  //----------------------------------------------------
-  if ((millis() - lastTime) > LOCAL_IP_SAVE_PERIOD) {
+  ////////////////////////////////////////////////////////
+  if ((millis() - TimeMemory3) > 500) 
+  {
+      TimeMemory3 = millis();  
+      switch(Iot_Com.get_device_status())
+      {
+        case DEVICE_ON:
+        case DEVICE_LOCK:
+        case DEVICE_PAUSE:
+          digitalWrite(LED_BUILTIN, HIGH);
+          ToggleButtonState=true;
+          for(uint8_t zone=0;zone<IOT_NUMBER_OF_ZONE;zone++)
+          {
+              char ch = (char)(Iot_Com.get_zone_level((Zone_t)zone) + '0');
+              if(IS_IT_NUMBER(ch))
+              {
+                 StrSliderValue[zone] = String(ch);            
+              }
+              else
+              {
+                StrSliderValue[zone] = "10";
+              }              
+          }        
+        break;
+        case DEVICE_OFF:                
+          digitalWrite(LED_BUILTIN, LOW);
+          for(uint8_t zone=0;zone<IOT_NUMBER_OF_ZONE;zone++)
+          {
+            StrSliderValue[zone] = "0";
+            StrZoneDisplayValue[zone] = "OFF";    
+          }        
+          ToggleButtonState=false;
+          break;
+        default:
+          wdt_pass_status=false;
+        break;
+      }
+  }
+  ////////////////////////////////////////////////////////
+  if ((millis() - TimeMemory1) > LOCAL_IP_SAVE_PERIOD) {
     //Check WiFi connection status
+    TimeMemory1 = millis();
     if(WiFi.status()== WL_CONNECTED)
-    {      
+    {            
       if(wifiLocalIPString != ip2Str(WiFi.localIP()))
       {
         wifiLocalIPString = ip2Str(WiFi.localIP()); 
@@ -513,7 +703,7 @@ void loop() {
         int httpResponseCode = http.GET();
         
         if (httpResponseCode>0) {
-          ip_send_status=true;
+          wdt_pass_status=true;
 #ifdef ESP32
           esp_task_wdt_reset();
 #else          
@@ -526,7 +716,7 @@ void loop() {
           Serial.println(serverPath);          
         }
         else {
-          ip_send_status=false;
+          wdt_pass_status=false;
           Serial.print("Error code: ");
           Serial.println(httpResponseCode);
         }
@@ -534,7 +724,7 @@ void loop() {
       }
       else
       {
-        if(ip_send_status == true)
+        if(wdt_pass_status == true)
         {               
 #ifdef ESP32
           esp_task_wdt_reset();
@@ -547,9 +737,9 @@ void loop() {
     }
     else {
       Serial.println("WiFi Disconnected");
-    }
-    lastTime = millis();
+    }    
   }
+  ////////////////////////////////////////////////////////
 }
 /*****************************************************************/
 String ip2Str(IPAddress ip)
