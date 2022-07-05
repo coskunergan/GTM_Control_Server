@@ -1,7 +1,7 @@
 
-http://gtm.x10.mx/loader.php?ip=192.168.1.2&device=test&mac=1234
-https://gtm.x10.mx/test.php
-https://gtm.x10.mx/i6s02b.php
+http://gtmeu.com.tr/loader.php?ip=192.168.1.2&device=test&mac=1234
+https://gtmeu.com.tr/test.php
+https://gtmeu.com.tr/i6s02b.php
 
 
 

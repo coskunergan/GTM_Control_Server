@@ -583,22 +583,27 @@ void loop()
           if(errors.bits.F1_error)
           {
             StrZoneDisplayValue[zone] = "<span style=\"color: red;\">Error-F1</span>";
+            StrSliderValue[zone] = "0"; 
           }
           else if(errors.bits.E1_error)
           {
             StrZoneDisplayValue[zone] = "<span style=\"color: red;\">Error-E1</span>";
+            StrSliderValue[zone] = "0"; 
           }    
           else if(errors.bits.E2_error)
           {
             StrZoneDisplayValue[zone] = "<span style=\"color: red;\">Error-E2</span>";
+            StrSliderValue[zone] = "0"; 
           }    
           else if(errors.bits.E3_error)
           {
             StrZoneDisplayValue[zone] = "<span style=\"color: red;\">Error-E3</span>";
+            StrSliderValue[zone] = "0"; 
           }    
           else if(errors.bits.E4_error)
           {
             StrZoneDisplayValue[zone] = "<span style=\"color: red;\">Error-E4</span>";
+            StrSliderValue[zone] = "0"; 
           }
           else if(Iot_Com.get_device_status() == DEVICE_PAUSE)
           {
@@ -672,8 +677,8 @@ void loop()
           digitalWrite(LED_BUILTIN, LOW);
           for(uint8_t zone=0;zone<IOT_NUMBER_OF_ZONE;zone++)
           {
-            StrSliderValue[zone] = "0";
-            StrZoneDisplayValue[zone] = "OFF";    
+            StrSliderValue[zone] = "0";            
+            //StrZoneDisplayValue[zone] = "OFF";    
           }        
           ToggleButtonState=false;
           break;
