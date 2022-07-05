@@ -548,6 +548,7 @@ void setup()
   //------------------------------------
 }
 /**************************************************************************/
+Iot_DeviceStatus_t device_status;
 void loop() 
 {
   ////////////////////////////////////////////////////////
@@ -611,11 +612,11 @@ void loop()
           }
           else if(status.bits.no_pan)   
           {
-            StrZoneDisplayValue[zone] = "<span style=\"color: blue;\">No Pan</span>";
+            StrZoneDisplayValue[zone] = "<b><span style=\"color: blue;\">No Pan</span></b>";
           }
           else if(status.bits.heat)   
           {
-            StrZoneDisplayValue[zone] = "<span style=\"color: red;\">Heat</span>";
+            StrZoneDisplayValue[zone] = "<b><span style=\"color: red;\">Heat</span></b>";
           }                   
           else if(status.bits.stby)   
           {
@@ -634,7 +635,14 @@ void loop()
           }
           else
           {
-            StrZoneDisplayValue[zone] = "<span style=\"color: Green;\">Ready</span>";
+            if(device_status == DEVICE_ON || device_status == DEVICE_LOCK)
+            {
+              StrZoneDisplayValue[zone] = "<b><span style=\"color: Green;\">Ready</span></b>";
+            }
+            else
+            {
+              StrZoneDisplayValue[zone] = "OFF";
+            }
           }
           if(dot)
           {
@@ -652,8 +660,9 @@ void loop()
   ////////////////////////////////////////////////////////
   if ((millis() - TimeMemory3) > 500) 
   {
-      TimeMemory3 = millis();  
-      switch(Iot_Com.get_device_status())
+      TimeMemory3 = millis();   
+      device_status = Iot_Com.get_device_status();          
+      switch(device_status)
       {
         case DEVICE_ON:
         case DEVICE_LOCK:
@@ -677,8 +686,7 @@ void loop()
           digitalWrite(LED_BUILTIN, LOW);
           for(uint8_t zone=0;zone<IOT_NUMBER_OF_ZONE;zone++)
           {
-            StrSliderValue[zone] = "0";            
-            //StrZoneDisplayValue[zone] = "OFF";    
+            StrSliderValue[zone] = "0";  
           }        
           ToggleButtonState=false;
           break;
